@@ -152,6 +152,64 @@ const patientSchema = new mongoose.Schema({
     aiNextRetryAt: {
         type: Date,
         default: null
+    },
+    // Health Scorecard System Fields
+    abhaId: {
+        type: String,
+        trim: true,
+        sparse: true, // Allow multiple null values
+        index: true
+    },
+    abhaLinked: {
+        type: Boolean,
+        default: false
+    },
+    consentStatus: {
+        healthScore: {
+            type: Boolean,
+            default: false
+        },
+        reminders: {
+            type: Boolean,
+            default: false
+        },
+        insurance: {
+            type: Boolean,
+            default: false
+        },
+        dataAnalytics: {
+            type: Boolean,
+            default: false
+        }
+    },
+    preferredLanguage: {
+        type: String,
+        enum: ['en', 'kn', 'hi', 'ta', 'te'],
+        default: 'en'
+    },
+    chronicConditions: [{
+        condition: {
+            type: String,
+            enum: ['diabetes', 'hypertension', 'asthma', 'copd', 'ckd', 'cardiac', 'other'],
+            required: true
+        },
+        diagnosedDate: {
+            type: Date
+        },
+        controlStatus: {
+            type: String,
+            enum: ['controlled', 'uncontrolled', 'under_review'],
+            default: 'under_review'
+        },
+        notes: String
+    }],
+    lastScorecardDate: {
+        type: Date
+    },
+    scorecardFrequency: {
+        type: String,
+        enum: ['weekly', 'monthly', 'quarterly'],
+        default: 'monthly'
     }
 }, {
     timestamps: true
@@ -184,6 +242,6 @@ patientSchema.methods.comparePassword = async function (candidatePassword) {
 };
 
 // Index for faster qrToken lookups
-patientSchema.index({ qrToken: 1 });
+
 
 module.exports = mongoose.model('Patient', patientSchema);

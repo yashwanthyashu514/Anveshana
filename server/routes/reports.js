@@ -2,7 +2,7 @@ const express = require('express');
 const Report = require('../models/Report');
 const Patient = require('../models/Patient');
 const { authMiddleware, requireHospitalAdmin } = require('../middleware/auth');
-const { analyzeReportWithOpenAI } = require('../src/services/reportAnalyzerService');
+const { analyzeReportWithGemini } = require('../services/geminiReportAnalyzer');
 const path = require('path');
 const fs = require('fs');
 
@@ -14,39 +14,53 @@ router.use(authMiddleware);
 // Helper to trigger patient analysis (analyzes the LATEST or SPECIFIC report)
 const triggerPatientAnalysis = async (patientId, reportId = null) => {
     try {
+        console.log('🚀 ========== STARTING PATIENT ANALYSIS ==========');
+        console.log('   Patient ID:', patientId);
+        console.log('   Report ID:', reportId || 'LATEST');
+
         let report;
         if (reportId) {
             report = await Report.findById(reportId);
+            console.log('✅ Found specific report:', report?._id);
         } else {
             // Find latest report
             report = await Report.findOne({ patient: patientId }).sort({ reportDate: -1 });
+            console.log('✅ Found latest report:', report?._id);
         }
 
         if (!report || !report.reportFileUrl) {
-            console.log("No report or file found for analysis.");
+            console.log("❌ No report or file found for analysis.");
             return null;
         }
 
         // Construct file path
         const fileName = report.reportFileUrl.split('/').pop();
         const filePath = path.join(__dirname, '../uploads', fileName);
+        console.log('📁 File path:', filePath);
 
         if (!fs.existsSync(filePath)) {
-            console.log("File not found for analysis:", filePath);
+            console.log("❌ File not found for analysis:", filePath);
             return null;
         }
+
+        console.log('✅ File exists, continuing with analysis...');
 
         // Determine mime type
         const mimeType = fileName.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'image/jpeg';
 
-        console.log(`Starting analysis for report: ${fileName}`);
+        console.log(`🔬 Starting Gemini analysis for report: ${fileName}`);
+        console.log('   MIME Type:', mimeType);
 
-        // Run OpenAI Analysis (handles PDF/image directly)
-        console.log("DEBUG: Analyzing with OpenAI File API...");
-        const aiData = await analyzeReportWithOpenAI(filePath, mimeType);
+        // Run Gemini Analysis
+        console.log("📊 Calling Gemini API...");
+        const aiData = await analyzeReportWithGemini(filePath, mimeType);
+
+        console.log('🔍 Analysis result received');
+        console.log('   Report Type:', aiData?.reportType);
+        console.log('   Summary length:', aiData?.summary?.length || 0);
 
         if (aiData) {
-            console.log("Saving AI analysis...");
+            console.log("💾 Saving AI analysis to database...");
 
             // A. Update REPORT document
             report.aiRaw = aiData;
@@ -167,9 +181,19 @@ router.post('/', async (req, res, next) => {
         }
 
         // Create report
+        // Auto-populate hospital from patient if not provided
+        const hospitalId = req.userHospital || patient.hospital;
+
+        if (!hospitalId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Hospital information could not be determined'
+            });
+        }
+
         const report = new Report({
             patient: patientId,
-            hospital: req.userHospital,
+            hospital: hospitalId, // Use patient's hospital if not provided
             title,
             description: description || '',
             reportType: reportType || 'Other',
@@ -186,8 +210,9 @@ router.post('/', async (req, res, next) => {
 
         // Trigger analysis (ASYNC - don't wait, run in background)
         // This makes upload fast, AI analysis happens separately
+        console.log('⚡ TRIGGERING ANALYSIS FOR PATIENT:', patientId, 'REPORT:', report._id);
         triggerPatientAnalysis(patientId, report._id).catch(err => {
-            console.error("Background AI analysis failed:", err);
+            console.error("❌❌❌ Background AI analysis failed:", err);
         });
 
         res.status(201).json({

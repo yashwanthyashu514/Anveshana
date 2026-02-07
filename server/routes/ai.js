@@ -2,62 +2,83 @@ const express = require('express');
 const { authMiddleware } = require('../middleware/auth');
 const Patient = require('../models/Patient');
 const Report = require('../models/Report');
-const OpenAI = require('openai');
+const geminiService = require('../services/geminiService');
 
 const router = express.Router();
 
-const openai = process.env.OPENAI_API_KEY
-    ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-    : null;
+/**
+ * Smart Fallback System (Kept from original)
+ * Generates responses based on patient data when AI service is unavailable.
+ */
+const getFallbackResponse = (message, patientContext) => {
+    const msg = message.toLowerCase();
+    const p = patientContext.profile;
+
+    if (msg.includes('allergy') || msg.includes('allergies')) {
+        const allergies = p.allergies && p.allergies.length > 0 ? p.allergies.join(', ') : 'no known allergies';
+        return `According to your records, you have: ${allergies}.`;
+    }
+
+    if (msg.includes('medicine') || msg.includes('medication') || msg.includes('drug') || msg.includes('pill')) {
+        const meds = p.medications && p.medications.length > 0 ? p.medications.join(', ') : 'no active medications';
+        return `Your current medications are: ${meds}.`;
+    }
+
+    if (msg.includes('condition') || msg.includes('disease') || msg.includes('illness') || msg.includes('symptom')) {
+        const conditions = p.medicalConditions && p.medicalConditions.length > 0 ? p.medicalConditions.join(', ') : 'no recorded medical conditions';
+        return `Your medical records indicate: ${conditions}.`;
+    }
+
+    if (msg.includes('blood') || msg.includes('type') || msg.includes('group')) {
+        return `Your blood group is ${p.bloodGroup || 'not recorded'}.`;
+    }
+
+    if (msg.includes('risk') || msg.includes('health status')) {
+        return `Your current health risk assessment is: ${p.riskLevel || 'Unknown'}.`;
+    }
+
+    if (msg.includes('age') || msg.includes('old')) {
+        return `You are ${p.age} years old.`;
+    }
+
+    if (msg.includes('hello') || msg.includes('hi') || msg.includes('hey')) {
+        return `Hello ${p.name}! I am your Health Assistant. I can help you with your medical records, allergies, and prescriptions. How can I help today?`;
+    }
+
+    // Default Fallback
+    return "I'm having trouble connecting to the AI service right now. However, I can still access your medical records. You can ask me about your allergies, medications, blood type, or medical conditions.";
+};
 
 // @route   POST /api/ai/chat
-// @desc    Patient-specific AI chatbot
+// @desc    Patient-specific AI chatbot with Gemini & Fallback
 // @access  Protected (PATIENT only)
 router.post('/chat', authMiddleware, async (req, res) => {
     try {
-        // Security: Only patients can use chatbot
+        // 1. Security Check
         if (req.userRole !== 'PATIENT') {
-            return res.status(403).json({
-                success: false,
-                message: 'Chatbot is only available for patients'
-            });
-        }
-
-        if (!openai) {
-            return res.status(503).json({
-                success: false,
-                message: 'AI service is currently unavailable'
-            });
+            return res.status(403).json({ success: false, message: 'Chatbot is only available for patients' });
         }
 
         const { message, history = [] } = req.body;
 
         if (!message || !message.trim()) {
-            return res.status(400).json({
-                success: false,
-                message: 'Message is required'
-            });
+            return res.status(400).json({ success: false, message: 'Message is required' });
         }
 
-        // Get patient ID from JWT token (secure)
+        // 2. Fetch Prompt Data
         const patientId = req.userPatientId || req.userId;
-
-        // Fetch patient data
         const patient = await Patient.findById(patientId);
+
         if (!patient) {
-            return res.status(404).json({
-                success: false,
-                message: 'Patient not found'
-            });
+            return res.status(404).json({ success: false, message: 'Patient not found' });
         }
 
-        // Fetch recent reports (last 5)
         const recentReports = await Report.find({ patient: patientId })
             .sort({ reportDate: -1 })
-            .limit(5)
+            .limit(3)
             .select('reportType aiSummary riskLevel reportDate aiCategory');
 
-        // Build patient context
+        // 3. Build Context
         const patientContext = {
             profile: {
                 name: patient.fullName,
@@ -69,59 +90,50 @@ router.post('/chat', authMiddleware, async (req, res) => {
                 medications: patient.medications || [],
                 riskLevel: patient.riskLevel
             },
-            aiSummary: patient.aiSummary || 'No AI summary available yet',
-            aiRiskLevel: patient.aiRiskLevel || 'Unknown',
-            aiLifestyleAdvice: patient.aiLifestyleAdvice || [],
             recentReports: recentReports.map(r => ({
                 type: r.reportType || r.aiCategory,
-                date: r.reportDate,
-                summary: r.aiSummary || 'No summary available',
-                riskLevel: r.riskLevel || 'Unknown'
+                date: r.reportDate ? r.reportDate.toISOString().split('T')[0] : 'Unknown',
+                summary: r.aiSummary || 'No summary',
+                risk: r.riskLevel
             }))
         };
 
-        // System prompt with patient data
-        const systemPrompt = `You are a helpful health assistant for ${patient.fullName}. Answer questions based ONLY on their medical data provided below.
+        // 4. Try Gemini
+        try {
+            if (!geminiService.isAvailable()) throw new Error("Gemini API not initialized");
 
-PATIENT DATA:
+            const systemPrompt = `You are a helpful medical assistant for ${patient.fullName}.
+            
+STRICT DATA SOURCE:
 ${JSON.stringify(patientContext, null, 2)}
 
-RULES:
-1. Use ONLY this patient's data - never make up or assume information
-2. If information is missing, say "This information is not available in your records"
-3. Use simple, friendly, supportive language
-4. Be concise but helpful
-5. Always end responses with: "⚠️ This is not medical advice. For serious concerns, please consult your doctor."
-6. If asked about symptoms or new issues not in the data, recommend seeing a doctor
-7. Be encouraging about positive health behaviors`;
+INSTRUCTIONS:
+- Answer ONLY based on the provided data.
+- If the answer is not in the data, state that gracefully.
+- Do NOT make up info.
+- Keep responses short (under 3 sentences) and friendly.
+- Disclaimer: "⚠️ This is not a doctor. Consult a professional."`;
 
-        // Prepare messages for OpenAI
-        const messages = [
-            { role: 'system', content: systemPrompt },
-            ...history.slice(-6), // Last 6 messages for context
-            { role: 'user', content: message }
-        ];
+            const reply = await geminiService.getChatResponse(systemPrompt, message, history);
+            return res.json({ success: true, reply });
 
-        // Call OpenAI
-        const completion = await openai.chat.completions.create({
-            model: 'gpt-4o-mini',
-            messages: messages,
-            temperature: 0.7,
-            max_tokens: 500
-        });
+        } catch (aiError) {
+            console.warn('⚠️ Gemini Failed, switching to Fallback:', aiError.message);
 
-        const reply = completion.choices[0].message.content;
-
-        res.json({
-            success: true,
-            reply: reply
-        });
+            // 5. Fallback Mode
+            const fallbackReply = getFallbackResponse(message, patientContext);
+            return res.json({
+                success: true,
+                reply: fallbackReply,
+                meta: { mode: 'fallback' }
+            });
+        }
 
     } catch (error) {
-        console.error('AI Chat Error:', error);
+        console.error('❌ Critical Chat Error:', error);
         res.status(500).json({
             success: false,
-            message: 'Failed to process chat message',
+            message: 'Internal server error',
             error: error.message
         });
     }

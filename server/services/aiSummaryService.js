@@ -1,18 +1,14 @@
-const OpenAI = require('openai');
 const fs = require('fs');
 const pdf = require('pdf-parse');
 const path = require('path');
-
-const openai = process.env.OPENAI_API_KEY
-    ? new OpenAI({ apiKey: process.env.OPENAI_API_KEY })
-    : null;
+const geminiService = require('./geminiService');
 
 // Helper to extract text from PDF
 async function extractTextFromPDF(filePath) {
     try {
         const dataBuffer = fs.readFileSync(filePath);
         const data = await pdf(dataBuffer);
-        return data.text.substring(0, 10000); // Limit text to avoid token limits
+        return data.text.substring(0, 30000); // Gemini has large context, we can increase limit from 10k
     } catch (error) {
         console.error("PDF Extraction Error:", error.message);
         return "Error extracting text from report.";
@@ -20,8 +16,8 @@ async function extractTextFromPDF(filePath) {
 }
 
 async function generatePatientSummary(patient, reportFilePath = null) {
-    if (!openai) {
-        console.log("Skipping AI Summary: No API Key");
+    if (!geminiService.isAvailable()) {
+        console.log("Skipping AI Summary: Gemini Not Initialized");
         return null; // Fail gracefully
     }
 
@@ -29,7 +25,6 @@ async function generatePatientSummary(patient, reportFilePath = null) {
         console.log(`Generating AI Summary for ${patient.name}...`);
 
         // 1. Prepare Patient Context
-        // Helper to clean arrays (remove "None", empty strings)
         const cleanArray = (arr) => {
             if (!arr || !Array.isArray(arr)) return [];
             return arr.filter(item => item && item !== "None" && item.trim() !== "");
@@ -60,7 +55,7 @@ async function generatePatientSummary(patient, reportFilePath = null) {
             }
         }
 
-        // 3. Construct Prompt (USER PROVIDED STRUCTURE)
+        // 3. Construct Prompt
         const systemPrompt = `You are Smart QR Health's clinical assistant AI. You will receive a JSON object containing one patient’s data and possibly the extracted text of their medical report. Your job is to analyze the data and RETURN ONLY ONE JSON OBJECT that EXACTLY MATCHES the schema below. 
 
 OUTPUT SCHEMA (must match exactly):
@@ -102,22 +97,8 @@ ${reportContent}
 
 Now analyze and return ONLY the JSON object in the exact schema above.`;
 
-        // 4. Call OpenAI
-        const completion = await openai.chat.completions.create({
-            model: "gpt-4o-mini",
-            messages: [
-                { role: "system", content: systemPrompt },
-                { role: "user", content: userPrompt }
-            ],
-            response_format: { type: "json_object" },
-            temperature: 0.3,
-            max_tokens: 1500
-        });
-
-        const responseText = completion.choices[0].message.content;
-
-        // 5. Parse and Return
-        const parsedData = JSON.parse(responseText);
+        // 4. Call Gemini
+        const parsedData = await geminiService.getJsonAnalysis(systemPrompt, userPrompt);
 
         // Ensure timestamp is set
         parsedData.aiUpdatedAt = new Date().toISOString();
@@ -156,8 +137,6 @@ async function processPatientJob(patientId) {
         const latestReport = await Report.findOne({ patient: patientId, reportFileUrl: { $ne: '' } }).sort({ reportDate: -1 });
         let reportFilePath = null;
         if (latestReport && latestReport.reportFileUrl) {
-            // Assume uploads dir is ../uploads relative to this service file? 
-            // Service is in server/services. Uploads is server/uploads. ../uploads is correct.
             const fileName = latestReport.reportFileUrl.split('/').pop();
             reportFilePath = path.join(__dirname, '../uploads', fileName);
         }
@@ -165,7 +144,7 @@ async function processPatientJob(patientId) {
         // Call Core Generation
         const aiResult = await generatePatientSummary(patient, reportFilePath);
 
-        if (aiResult.success && aiResult.data) {
+        if (aiResult && aiResult.success && aiResult.data) {
             // SUCCESS
             const data = aiResult.data;
 
@@ -186,14 +165,14 @@ async function processPatientJob(patientId) {
             });
             console.log(`✅ AI Summary Generated & Saved for ${patient.name}`);
         } else {
-            throw new Error(aiResult.error || "Unknown AI Error");
+            throw new Error(aiResult ? aiResult.error : "Unknown AI Error");
         }
 
     } catch (error) {
         console.error(`❌ AI Processing Failed for ${patientId}:`, error.message);
 
         // SCHEDULE RETRY
-        const Patient = require('../models/Patient'); // Re-require if scope issue, but locally defined above is fine.
+        const Patient = require('../models/Patient'); // Re-require if scope issue
         const p = await Patient.findById(patientId);
         if (p) {
             const currentCount = p.aiRetryCount || 0;

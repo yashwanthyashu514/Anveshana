@@ -1,0 +1,160 @@
+                        {/* AI Insurance Eligibility Analysis - 3 Types */}
+                        {eligibilityLoading && (
+                            <div className="bg-white rounded-2xl shadow-xl p-6 border border-slate-200">
+                                <div className="flex items-center justify-center gap-3">
+                                    <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary"></div>
+                                    <p className="text-slate-600">Analyzing insurance eligibility with AI...</p>
+                                </div>
+                            </div>
+                        )}
+
+                        {insuranceEligibility && !eligibilityLoading && (
+                            <div className="space-y-4">
+                                <h3 className="text-2xl font-bold text-slate-900 text-center">🤖 AI Insurance Eligibility Analysis</h3>
+                                
+                                {/* 3-Column Grid */}
+                                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                                    {/* Health Insurance */}
+                                    {insuranceEligibility.healthInsurance && (
+                                        <div className={`rounded-xl shadow-lg p-6 border-2 ${
+                                            insuranceEligibility.healthInsurance.status === 'Eligible'
+                                                ? 'bg-green-50 border-green-300'
+                                                : 'bg-red-50 border-red-300'
+                                        }`}>
+                                            <div className="flex items-center gap-3 mb-4">
+                                                <div className="text-3xl">🏥</div>
+                                                <div>
+                                                    <h4 className="font-bold text-lg text-slate-900">Health Insurance</h4>
+                                                    <p className="text-xs text-slate-600">Medical Coverage</p>
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="mb-3">
+                                                <span className={`inline-block px-3 py-1 rounded-full text-sm font-bold ${
+                                                    insuranceEligibility.healthInsurance.status === 'Eligible'
+                                                        ? 'bg-green-200 text-green-900'
+                                                        : 'bg-red-200 text-red-900'
+                                                }`}>
+                                                    {insuranceEligibility.healthInsurance.status}
+                                                </span>
+                                                <span className={`ml-2 px-2 py-1 rounded-full text-xs font-semibold ${
+                                                    insuranceEligibility.healthInsurance.riskLevel === 'Low'
+                                                        ? 'bg-green-100 text-green-800'
+                                                        : insuranceEligibility.healthInsurance.riskLevel === 'Medium'
+                                                        ? 'bg-yellow-100 text-yellow-800'
+                                                        : 'bg-red-100 text-red-800'
+                                                }`}>
+                                                    {insuranceEligibility.healthInsurance.riskLevel} Risk
+                                                </span>
+                                            </div>
+                                            
+                                            <p className="text-sm text-slate-700 mb-3">{insuranceEligibility.healthInsurance.reasoning}</p>
+                                            
+                                            {insuranceEligibility.healthInsurance.recommendations && insuranceEligibility.healthInsurance.recommendations.length > 0 && (
+                                                <div className="text-sm">
+                                                    <p className="font-semibold text-slate-700 mb-1">Recommendation:</p>
+                                                    <p className="text-slate-600">• {insuranceEligibility.healthInsurance.recommendations[0]}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Life Insurance */}
+                                    {insuranceEligibility.lifeInsurance && (
+                                        <div className={`rounded-xl shadow-lg p-6 border-2 ${
+                                            insuranceEligibility.lifeInsurance.status === 'Eligible'
+                                                ? 'bg-green-50 border-green-300'
+                                                : 'bg-red-50 border-red-300'
+                                        }`}>
+                                            <div className="flex items-center gap-3 mb-4">
+                                                <div className="text-3xl">💼</div>
+                                                <div>
+                                                    <h4 className="font-bold text-lg text-slate-900">Life Insurance</h4>
+                                                    <p className="text-xs text-slate-600">Death Benefit</p>
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="mb-3">
+                                                <span className={`inline-block px-3 py-1 rounded-full text-sm font-bold ${
+                                                    insuranceEligibility.lifeInsurance.status === 'Eligible'
+                                                        ? 'bg-green-200 text-green-900'
+                                                        : 'bg-red-200 text-red-900'
+                                                }`}>
+                                                    {insuranceEligibility.lifeInsurance.status}
+                                                </span>
+                                                <span className={`ml-2 px-2 py-1 rounded-full text-xs font-semibold ${
+                                                    insuranceEligibility.lifeInsurance.riskLevel === 'Low'
+                                                        ? 'bg-green-100 text-green-800'
+                                                        : insuranceEligibility.lifeInsurance.riskLevel === 'Medium'
+                                                        ? 'bg-yellow-100 text-yellow-800'
+                                                        : 'bg-red-100 text-red-800'
+                                                }`}>
+                                                    {insuranceEligibility.lifeInsurance.riskLevel} Risk
+                                                </span>
+                                            </div>
+                                            
+                                            <p className="text-sm text-slate-700 mb-3">{insuranceEligibility.lifeInsurance.reasoning}</p>
+                                            
+                                            {insuranceEligibility.lifeInsurance.recommendations && insuranceEligibility.lifeInsurance.recommendations.length > 0 && (
+                                                <div className="text-sm">
+                                                    <p className="font-semibold text-slate-700 mb-1">Recommendation:</p>
+                                                    <p className="text-slate-600">• {insuranceEligibility.lifeInsurance.recommendations[0]}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {/* Term Insurance */}
+                                    {insuranceEligibility.termInsurance && (
+                                        <div className={`rounded-xl shadow-lg p-6 border-2 ${
+                                            insuranceEligibility.termInsurance.status === 'Eligible'
+                                                ? 'bg-green-50 border-green-300'
+                                                : 'bg-red-50 border-red-300'
+                                        }`}>
+                                            <div className="flex items-center gap-3 mb-4">
+                                                <div className="text-3xl">🛡️</div>
+                                                <div>
+                                                    <h4 className="font-bold text-lg text-slate-900">Term Insurance</h4>
+                                                    <p className="text-xs text-slate-600">Temporary Coverage</p>
+                                                </div>
+                                            </div>
+                                            
+                                            <div className="mb-3">
+                                                <span className={`inline-block px-3 py-1 rounded-full text-sm font-bold ${
+                                                    insuranceEligibility.termInsurance.status === 'Eligible'
+                                                        ? 'bg-green-200 text-green-900'
+                                                        : 'bg-red-200 text-red-900'
+                                                }`}>
+                                                    {insuranceEligibility.termInsurance.status}
+                                                </span>
+                                                <span className={`ml-2 px-2 py-1 rounded-full text-xs font-semibold ${
+                                                    insuranceEligibility.termInsurance.riskLevel === 'Low'
+                                                        ? 'bg-green-100 text-green-800'
+                                                        : insuranceEligibility.termInsurance.riskLevel === 'Medium'
+                                                        ? 'bg-yellow-100 text-yellow-800'
+                                                        : 'bg-red-100 text-red-800'
+                                                }`}>
+                                                    {insuranceEligibility.termInsurance.riskLevel} Risk
+                                                </span>
+                                            </div>
+                                            
+                                            <p className="text-sm text-slate-700 mb-3">{insuranceEligibility.termInsurance.reasoning}</p>
+                                            
+                                            {insuranceEligibility.termInsurance.recommendations && insuranceEligibility.termInsurance.recommendations.length > 0 && (
+                                                <div className="text-sm">
+                                                    <p className="font-semibold text-slate-700 mb-1">Recommendation:</p>
+                                                    <p className="text-slate-600">• {insuranceEligibility.termInsurance.recommendations[0]}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Overall Disclaimer */}
+                                <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <p className="text-xs text-blue-800 italic text-center">
+                                        ⚠️ AI-generated assessment for informational purposes only. Not a binding insurance decision. Consult insurance providers for official coverage determination.
+                                    </p>
+                                </div>
+                            </div>
+                        )}

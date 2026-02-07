@@ -4,6 +4,7 @@ import { AuthProvider } from './context/AuthContext';
 import ProtectedRoute from './components/ProtectedRoute';
 import LandingPage from './pages/LandingPage';
 import Login from './pages/Login';
+import ProfessionalLogin from './pages/ProfessionalLogin';
 import Dashboard from './pages/Dashboard';
 import PatientList from './pages/PatientList';
 import PatientForm from './pages/PatientForm';
@@ -19,6 +20,7 @@ import HospitalIdCards from './pages/HospitalIdCards';
 
 import PatientDashboard from './pages/PatientDashboardWithChatbot';
 import HealthBuddy from './pages/HealthBuddy';
+import CheckHealthScore from './pages/CheckHealthScore';
 
 function App() {
     return (
@@ -52,7 +54,9 @@ function App() {
                 <Routes>
                     {/* Public Routes */}
                     <Route path="/" element={<LandingPage />} />
+                    <Route path="/check-health-score" element={<CheckHealthScore />} />
                     <Route path="/login" element={<Login />} />
+                    <Route path="/professional-login" element={<ProfessionalLogin />} />
                     <Route path="/register-hospital" element={<RegisterHospital />} />
                     <Route path="/emergency/:token" element={<EmergencyPage />} />
 

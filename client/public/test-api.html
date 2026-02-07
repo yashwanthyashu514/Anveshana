@@ -1,0 +1,38 @@
+// Simple test page to verify API connection
+// Place this at: d:\ramya\client\public\test-api.html
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Connection Test</title>
+</head>
+<body>
+    <h1>API Connection Test</h1>
+    <button onclick="testAPI()">Test API</button>
+    <div id="result"></div>
+
+    <script>
+        async function testAPI() {
+            const result = document.getElementById('result');
+            result.innerHTML = 'Testing...';
+            
+            try {
+                // Test direct connection
+                const response = await fetch('http://localhost:5000/api/patients/by-email/yogi@gmail.com');
+                const data = await response.json();
+                
+                result.innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+                
+                if (data.success && data.data._id) {
+                    // Test scorecard
+                    const scorecardResponse = await fetch(`http://localhost:5000/api/health-score/scorecard/${data.data._id}`);
+                    const scorecardData = await scorecardResponse.json();
+                    result.innerHTML += '<hr><h2>Scorecard:</h2><pre>' + JSON.stringify(scorecardData.data.scores, null, 2) + '</pre>';
+                }
+            } catch (error) {
+                result.innerHTML = '<p style="color:red">Error: ' + error.message + '</p>';
+            }
+        }
+    </script>
+</body>
+</html>

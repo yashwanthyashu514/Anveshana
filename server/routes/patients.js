@@ -76,6 +76,34 @@ router.get('/:id', authMiddleware, async (req, res, next) => {
     }
 });
 
+// @route   GET /api/patients/by-email/:email
+// @desc    Get patient by email (for health score lookup)
+// @access  Public (for health score feature)
+router.get('/by-email/:email', async (req, res, next) => {
+    try {
+        const patient = await Patient.findOne({ email: req.params.email });
+
+        if (!patient) {
+            return res.status(404).json({
+                success: false,
+                message: 'Patient not found with this email address'
+            });
+        }
+
+        // Return minimal patient data (not sensitive fields like password)
+        res.json({
+            success: true,
+            data: {
+                _id: patient._id,
+                name: patient.name,
+                email: patient.email
+            }
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 // @route   POST /api/patients
 // @desc    Create new patient
 // @access  Protected

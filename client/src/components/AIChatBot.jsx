@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import axios from '../api/axios';
 import toast from 'react-hot-toast';
 
@@ -7,6 +7,15 @@ const AIChatBot = () => {
     const [inputMessage, setInputMessage] = useState('');
     const [isThinking, setIsThinking] = useState(false);
     const [isChatOpen, setIsChatOpen] = useState(false);
+    const messagesEndRef = useRef(null);
+
+    const scrollToBottom = () => {
+        messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    };
+
+    useEffect(() => {
+        scrollToBottom();
+    }, [messages, isThinking]);
 
     const sendMessage = async () => {
         if (!inputMessage.trim() || isThinking) return;
@@ -115,8 +124,8 @@ const AIChatBot = () => {
                 {messages.map((msg, idx) => (
                     <div key={idx} className={`flex ${msg.from === 'user' ? 'justify-end' : 'justify-start'}`}>
                         <div className={`max-w-xs p-3 rounded-lg ${msg.from === 'user'
-                                ? 'bg-blue-600 text-white'
-                                : 'bg-white text-gray-800 border border-gray-200'
+                            ? 'bg-blue-600 text-white'
+                            : 'bg-white text-gray-800 border border-gray-200'
                             }`}>
                             <p className="text-sm whitespace-pre-wrap">{msg.text}</p>
                         </div>
@@ -134,6 +143,7 @@ const AIChatBot = () => {
                         </div>
                     </div>
                 )}
+                <div ref={messagesEndRef} />
             </div>
 
             {/* Input */}
